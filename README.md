@@ -37,6 +37,12 @@ same findings. In the pipeline, **`WEB=1`** runs nuclei on each discovered web s
 report as the port scan. It never embeds tool code — it runs *your* installed tools
 (list-form argv) and parses their output, and only against an authorized live target.
 
+**Foothold → flag** (`postex.py`): the triage and report emit copy-paste **exploit
+commands** for each matched Exploit-DB entry. Once you have a shell,
+`python3 engage/postex.py` prints the enum + privesc **checklist** (roadmap Phase 5–6),
+and `--suid` / `--sudo` analyze your enumeration output to flag **GTFOBins** escapes and
+unusual SUID. It never touches a target — it prints commands *you* run. Authorized/CTF only.
+
 ## The sharpest result so far — a pilot, not a verdict
 
 The most interesting finding is about the AI, not the lab: **a small local model

@@ -24,8 +24,10 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "ai"))
+sys.path.insert(0, str(HERE))
 
 PRIO_RANK = {"high": 0, "medium": 1, "low": 2, "info": 3}
 
@@ -136,6 +138,13 @@ def summarize(ranked: list[dict]) -> str:
         out.append(f"{t['rank']}. {dot} `{f['host']}:{f['port']}` **{svc}** — {t['reason']}")
         if t.get("first_check"):
             out.append(f"   ↳ verify: {t['first_check']}")
+        best = next((e for e in f.get("exploits", []) if e.get("cve_match")),
+                    (f.get("exploits") or [None])[0])
+        if best:
+            import exploits
+            cmd = exploits.exploit_command(best)
+            if cmd:
+                out.append(f"   ↳ exploit: {cmd}")
     return "\n".join(out) + "\n"
 
 

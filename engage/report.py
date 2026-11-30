@@ -19,6 +19,9 @@ import sys
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import exploits  # noqa: E402  (shared exploit_command helper)
+
 NVD = "https://nvd.nist.gov/vuln/detail/"
 EDB = "https://www.exploit-db.com/exploits/"
 
@@ -85,6 +88,9 @@ def render(findings: list[dict], target: str = "") -> str:
                 codes = (" " + ", ".join(e["cves"])) if e.get("cves") else ""
                 out.append(f"- {tag}Exploit: [{e['title']}]({EDB}{e['edb_id']}) "
                            f"(EDB-{e['edb_id']}, {e['type']}){codes}")
+                cmd = exploits.exploit_command(e)
+                if cmd:
+                    out.append(f"  - run: `{cmd}`")
             if not cves and not f.get("exploits"):
                 out.append("- _open; no known CVE matched this version._")
         out.append("")
