@@ -17,7 +17,8 @@ report in one command, so the recon/triage grind of a mission takes seconds.
 ```bash
 nmap -sV -oX scan.xml <authorized-target>
 make engage SCAN=scan.xml TARGET="ACME web box"
-# or let it scan for you:  python3 engage/run.py --run <authorized-target>
+make engage SCAN=scan.xml TARGET="ACME" WEB=1       # also nuclei on web services
+# or let it scan for you:  make engage RUN=<authorized-target> WEB=1
 # -> engage/reports/<name>.findings.json  +  <name>.report.md
 ```
 
@@ -30,10 +31,11 @@ invents or runs anything) → **report** (`report.py`, markdown draft, NVD/Explo
 links). Offline by `--offline`. Findings/reports are gitignored — engagement data.
 
 **Web enumeration** (`webenum.py`) folds dir-discovery and web-vuln output into the
-same findings: ingest `ffuf`/`gobuster`/`nuclei` results, or `--run-ffuf` / `--run-nuclei`
-your installed tools against an authorized URL. nuclei hits become CVE-bearing findings,
-so they ride the same triage + report as the port scan. It never embeds tool code — it
-runs *your* installed tools (list-form argv) and parses their output.
+same findings. In the pipeline, **`WEB=1`** runs nuclei on each discovered web service
+(add `--web-dirs` for ffuf); standalone, it can also ingest saved `ffuf`/`gobuster`/
+`nuclei` output. nuclei hits become CVE-bearing findings, so they ride the same triage +
+report as the port scan. It never embeds tool code — it runs *your* installed tools
+(list-form argv) and parses their output, and only against an authorized live target.
 
 ## The sharpest result so far — a pilot, not a verdict
 

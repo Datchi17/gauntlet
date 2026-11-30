@@ -43,6 +43,16 @@ def is_web(f: dict) -> bool:
     return f.get("service") in WEB_SERVICES or f.get("port") in WEB_PORTS
 
 
+def web_url(f: dict) -> str:
+    https = f.get("service") in {"https", "https-alt", "ssl/http"} or f.get("port") in {443, 8443}
+    return f"{'https' if https else 'http'}://{f['host']}:{f['port']}/"
+
+
+def web_targets(findings: list[dict]) -> list[tuple[dict, str]]:
+    """(finding, url) for each real web service — skips findings we added ourselves."""
+    return [(f, web_url(f)) for f in findings if is_web(f) and f.get("source") != "nuclei"]
+
+
 # ---- parsers (pure, unit-tested) ------------------------------------------------
 
 def parse_ffuf(text: str) -> list[dict]:

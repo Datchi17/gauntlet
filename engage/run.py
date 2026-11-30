@@ -37,6 +37,10 @@ def main() -> int:
     p.add_argument("--api-key", help="NVD API key (optional)")
     p.add_argument("--provider", choices=["api", "ollama", "dry-run", "replay"],
                    help="LLM for triage (default: deterministic, offline)")
+    p.add_argument("--web", action="store_true",
+                   help="run nuclei on each discovered web service (live, authorized target)")
+    p.add_argument("--web-dirs", action="store_true", help="with --web, also ffuf for endpoints")
+    p.add_argument("-w", "--wordlist", default="/usr/share/wordlists/dirb/common.txt")
     p.add_argument("--outdir", type=Path, default=HERE / "reports")
     args = p.parse_args()
 
@@ -55,6 +59,20 @@ def main() -> int:
         sys.exit("no open services found")
 
     recon.enrich(findings, online=not args.offline, api_key=args.api_key)
+
+    if args.web:
+        import webenum
+        targets = webenum.web_targets(findings)
+        print(f"[web] enumerating {len(targets)} web service(s) "
+              f"(nuclei{'+ffuf' if args.web_dirs else ''}) — authorized only...", file=sys.stderr)
+        nres = []
+        for f, url in targets:
+            if args.web_dirs:
+                webenum.attach_endpoints(findings, webenum.run_ffuf(url, args.wordlist))
+            nres += webenum.run_nuclei(url)
+        print(f"[web] {webenum.nuclei_to_findings(findings, nres)} web-vuln findings added",
+              file=sys.stderr)
+
     print("[2/4] exploits: matching Exploit-DB via searchsploit...", file=sys.stderr)
     exploits.add_exploits(findings)
 

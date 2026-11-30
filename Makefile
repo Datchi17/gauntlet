@@ -22,8 +22,10 @@ down:  ## power off the lab
 revert:  ## reset all targets to their clean snapshot
 	bash lab/targets/revert.sh --all
 
-engage:  ## mission pipeline on a scan -> findings + exploits + report (SCAN=scan.xml [TARGET=name])
-	$(PYTHON) engage/run.py $(SCAN) $(if $(TARGET),--target "$(TARGET)",)
+engage:  ## mission pipeline: SCAN=scan.xml or RUN=target [TARGET=name] [WEB=1] [PROVIDER=ollama]
+	$(PYTHON) engage/run.py $(if $(SCAN),$(SCAN),) $(if $(RUN),--run $(RUN),) \
+	  $(if $(TARGET),--target "$(TARGET)",) $(if $(WEB),--web,) \
+	  $(if $(PROVIDER),--provider $(PROVIDER),)
 
 status:  ## honest detection coverage table (live vs fixture), generated from attack-map.yaml
 	$(PYTHON) detections/coverage_report.py

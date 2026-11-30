@@ -47,6 +47,19 @@ def test_attach_endpoints_matches_host_port():
     assert "/admin" in paths and "/backup" in paths
 
 
+def test_web_targets_builds_urls_and_skips_own_nuclei_findings():
+    findings = [
+        {"host": "10.0.0.1", "port": 80, "service": "http"},
+        {"host": "10.0.0.1", "port": 443, "service": "https"},
+        {"host": "10.0.0.1", "port": 22, "service": "ssh"},               # not web
+        {"host": "10.0.0.1", "port": 80, "service": "http", "source": "nuclei"},  # skip
+    ]
+    tgts = dict((url, f) for f, url in webenum.web_targets(findings))
+    assert "http://10.0.0.1:80/" in tgts and "https://10.0.0.1:443/" in tgts
+    assert not any(":22" in u for u in tgts)                 # ssh excluded
+    assert sum(1 for f, _ in webenum.web_targets(findings)) == 2   # the nuclei one skipped
+
+
 def test_nuclei_becomes_a_finding_with_cves():
     findings = _web()
     webenum.nuclei_to_findings(findings, webenum.parse_nuclei(NUCLEI))
