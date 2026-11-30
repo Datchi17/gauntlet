@@ -44,6 +44,11 @@ commands** for each matched Exploit-DB entry. Once you have a shell,
 and `--suid` / `--sudo` analyze your enumeration output to flag **GTFOBins** escapes and
 unusual SUID. It never touches a target — it prints commands *you* run. Authorized/CTF only.
 
+**Methodology helpers:** every report includes per-service **enumeration next-steps**
+(`enumhints.py` — ftp→anon, smb→enum4linux, dns→zone transfer…). For web, `webcheck.py
+--url <url>` prints the tech/CMS fingerprint hooks + the web-vuln test playbook
+(LFI/SQLi/SSTI/IDOR/SSRF/XXE/cmd-injection); `--fetch <url>` does one GET to fingerprint live.
+
 ## The sharpest result so far — a pilot, not a verdict
 
 The most interesting finding is about the AI, not the lab: **a small local model
