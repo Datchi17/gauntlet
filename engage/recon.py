@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -43,9 +44,7 @@ def cpe22_to_23(cpe: str | None) -> str | None:
     return cpe
 
 
-def parse_nmap(xml_path: Path) -> list[dict]:
-    """Parse nmap -oX into one finding per open port."""
-    root = ET.parse(xml_path).getroot()
+def _parse_root(root) -> list[dict]:
     findings: list[dict] = []
     for host in root.findall("host"):
         addr = host.find("address[@addrtype='ipv4']")
@@ -76,6 +75,24 @@ def parse_nmap(xml_path: Path) -> list[dict]:
                 "notes": [],
             })
     return findings
+
+
+def parse_nmap(xml_path: Path) -> list[dict]:
+    """Parse an nmap -oX file into one finding per open port."""
+    return _parse_root(ET.parse(xml_path).getroot())
+
+
+def run_nmap(target: str, extra: list[str] | None = None, timeout: int = 1800) -> list[dict]:
+    """Run `nmap -sV` against an AUTHORIZED target and parse the result. List-form
+    argv (no shell), so the target string can't inject a command."""
+    cmd = ["nmap", "-sV", "-oX", "-", *(extra or []), target]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError:
+        sys.exit("nmap not found — install it, or pass an existing -oX file instead")
+    if r.returncode != 0 or not r.stdout.strip():
+        sys.exit(f"nmap failed: {(r.stderr or r.stdout)[:300]}")
+    return _parse_root(ET.fromstring(r.stdout))
 
 
 def enrich(findings: list[dict], *, online: bool = True, api_key: str | None = None,
@@ -129,15 +146,24 @@ def summarize(findings: list[dict]) -> str:
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Gauntlet recon triage (authorized use only)")
-    p.add_argument("nmap_xml", type=Path, help="nmap -oX output to ingest")
+    p.add_argument("nmap_xml", type=Path, nargs="?", help="nmap -oX file to ingest")
+    p.add_argument("--run", metavar="TARGET",
+                   help="run nmap -sV against an AUTHORIZED target instead of ingesting a file")
     p.add_argument("-o", "--out", type=Path, default=ROOT / "engage" / "findings.json")
     p.add_argument("--offline", action="store_true", help="cache only, no NVD network")
     p.add_argument("--api-key", help="NVD API key (optional; raises the rate limit)")
     args = p.parse_args()
 
-    if not args.nmap_xml.exists():
-        sys.exit(f"no such scan file: {args.nmap_xml}  (run: nmap -sV -oX scan.xml <target>)")
-    findings = parse_nmap(args.nmap_xml)
+    if args.run:
+        print(f"[recon] running nmap against {args.run} — authorized targets only (docs/SCOPE.md)",
+              file=sys.stderr)
+        findings = run_nmap(args.run)
+    elif args.nmap_xml:
+        if not args.nmap_xml.exists():
+            sys.exit(f"no such scan file: {args.nmap_xml}  (run: nmap -sV -oX scan.xml <target>)")
+        findings = parse_nmap(args.nmap_xml)
+    else:
+        sys.exit("give an nmap -oX file, or --run <authorized-target>")
     if not findings:
         sys.exit("no open services found in that scan")
     enrich(findings, online=not args.offline, api_key=args.api_key)

@@ -17,14 +17,17 @@ report in one command, so the recon/triage grind of a mission takes seconds.
 ```bash
 nmap -sV -oX scan.xml <authorized-target>
 make engage SCAN=scan.xml TARGET="ACME web box"
-# -> engage/reports/scan.findings.json  +  engage/reports/scan.report.md
+# or let it scan for you:  python3 engage/run.py --run <authorized-target>
+# -> engage/reports/<name>.findings.json  +  <name>.report.md
 ```
 
-Pipeline (each stage is also a standalone script): **recon** (`recon.py`, nmap XML →
-CVE-grounded findings via NVD CPE-exact + keyword fallback) → **exploits**
-(`exploits.py`, Exploit-DB via `searchsploit`, CVE-cross-referenced) → **report**
-(`report.py`, a markdown draft with NVD/Exploit-DB links, priority-ranked). Offline
-by `--offline`. Findings/reports are gitignored — they're engagement data.
+Pipeline (each stage is also a standalone script): **recon** (`recon.py`, nmap XML —
+or `--run` the scan — → CVE-grounded findings via NVD CPE-exact + keyword fallback) →
+**exploits** (`exploits.py`, Exploit-DB via `searchsploit`, CVE-cross-referenced) →
+**triage** (`triage.py`, "attack this first" — deterministic, or `--provider ollama`
+for an on-box LLM; closed-vocabulary so the model only ranks real findings, never
+invents or runs anything) → **report** (`report.py`, markdown draft, NVD/Exploit-DB
+links). Offline by `--offline`. Findings/reports are gitignored — engagement data.
 
 ## The sharpest result so far — a pilot, not a verdict
 
