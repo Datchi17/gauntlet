@@ -9,6 +9,23 @@ numbers you can trust — how much was caught, how fast, how many false alarms, 
 > A boxing ring where you play both fighters *and* keep the scorecard.
 > Authorized lab use only — see [`docs/SCOPE.md`](docs/SCOPE.md).
 
+## Mission mode (`engage/`) — the fast path
+
+The operational side: turn a scan into a prioritized, exploit-matched engagement
+report in one command, so the recon/triage grind of a mission takes seconds.
+
+```bash
+nmap -sV -oX scan.xml <authorized-target>
+make engage SCAN=scan.xml TARGET="ACME web box"
+# -> engage/reports/scan.findings.json  +  engage/reports/scan.report.md
+```
+
+Pipeline (each stage is also a standalone script): **recon** (`recon.py`, nmap XML →
+CVE-grounded findings via NVD CPE-exact + keyword fallback) → **exploits**
+(`exploits.py`, Exploit-DB via `searchsploit`, CVE-cross-referenced) → **report**
+(`report.py`, a markdown draft with NVD/Exploit-DB links, priority-ranked). Offline
+by `--offline`. Findings/reports are gitignored — they're engagement data.
+
 ## The sharpest result so far — a pilot, not a verdict
 
 The most interesting finding is about the AI, not the lab: **a small local model

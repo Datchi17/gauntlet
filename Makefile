@@ -6,7 +6,7 @@ PYTHON ?= python3
 
 .DEFAULT_GOAL := help
 
-.PHONY: help up down revert status vms run score test clean
+.PHONY: help up down revert status vms engage run score test clean
 
 help:  ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -21,6 +21,9 @@ down:  ## power off the lab
 
 revert:  ## reset all targets to their clean snapshot
 	bash lab/targets/revert.sh --all
+
+engage:  ## mission pipeline on a scan -> findings + exploits + report (SCAN=scan.xml [TARGET=name])
+	$(PYTHON) engage/run.py $(SCAN) $(if $(TARGET),--target "$(TARGET)",)
 
 status:  ## honest detection coverage table (live vs fixture), generated from attack-map.yaml
 	$(PYTHON) detections/coverage_report.py
