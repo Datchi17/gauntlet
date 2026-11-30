@@ -33,3 +33,8 @@ __pycache__/
 lab/siem/wazuh-docker/
 lab/siem/zeek/logs/
 **/config/wazuh_indexer_ssl_certs/
+
+# Engagement data — never commit real scan/finding/report output
+engage/findings.json
+engage/reports/
+engage/runs/
