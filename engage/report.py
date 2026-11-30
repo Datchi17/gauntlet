@@ -20,6 +20,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import enumhints  # noqa: E402  (service next-step commands)
 import exploits  # noqa: E402  (shared exploit_command helper)
 import recon  # noqa: E402  (script_flags)
 
@@ -102,6 +103,15 @@ def render(findings: list[dict], target: str = "") -> str:
             if not cves and not f.get("exploits") and not f.get("scripts"):
                 out.append("- _open; no known CVE matched this version._")
         out.append("")
+    hint_rows = [(f, enumhints.hints_for(f)) for f in findings]
+    hint_rows = [(f, h) for f, h in hint_rows if h]
+    if hint_rows:
+        out += ["## Enumeration next-steps", ""]
+        for f, hs in hint_rows:
+            out.append(f"**`{f['host']}:{f['port']}` {f.get('service', '')}** — try:")
+            out += [f"    {h}" for h in hs[:4]]
+            out.append("")
+
     out += [
         "## Methodology & scope",
         "",
