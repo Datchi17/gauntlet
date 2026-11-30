@@ -23,6 +23,12 @@ def test_fingerprint_tomcat_from_server_header():
     assert "Tomcat" in tech
 
 
+def test_fingerprint_flask_werkzeug():
+    # earned by a live HTB challenge: Werkzeug server header -> Flask/Jinja2 (SSTI/XXE)
+    tech = dict(webcheck.fingerprint({"Server": "Werkzeug/3.0.3 Python/3.12.3"}, ""))
+    assert "Flask/Werkzeug (Python)" in tech and "SSTI" in tech["Flask/Werkzeug (Python)"]
+
+
 def test_render_checklist_substitutes_url():
     md = webcheck.render("http://t/")
     assert "Web checklist — http://t/" in md

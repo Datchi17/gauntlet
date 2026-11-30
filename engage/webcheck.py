@@ -31,6 +31,11 @@ SIGNATURES = [
      "test ViewState, .aspx upload, default handlers"),
     ("Tomcat", lambda h, b: "tomcat" in h.get("server", "").lower() or "/manager/html" in b,
      "default creds -> /manager/html -> deploy a WAR shell"),
+    ("Flask/Werkzeug (Python)", lambda h, b: "werkzeug" in h.get("server", "").lower()
+     or "python" in h.get("server", "").lower(),
+     "Jinja2 -> test SSTI {{7*7}} in any reflected input; if DEBUG=on, Werkzeug console at /console (PIN)"),
+    ("Express/Node", lambda h, b: "express" in h.get("x-powered-by", "").lower(),
+     "Node -> prototype pollution, SSTI (if templated), path traversal"),
     ("Apache", lambda h, b: "apache" in h.get("server", "").lower(), ""),
     ("nginx", lambda h, b: "nginx" in h.get("server", "").lower(), ""),
     ("IIS", lambda h, b: "iis" in h.get("server", "").lower(), ""),
