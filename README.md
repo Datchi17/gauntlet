@@ -29,6 +29,12 @@ for an on-box LLM; closed-vocabulary so the model only ranks real findings, neve
 invents or runs anything) → **report** (`report.py`, markdown draft, NVD/Exploit-DB
 links). Offline by `--offline`. Findings/reports are gitignored — engagement data.
 
+**Web enumeration** (`webenum.py`) folds dir-discovery and web-vuln output into the
+same findings: ingest `ffuf`/`gobuster`/`nuclei` results, or `--run-ffuf` / `--run-nuclei`
+your installed tools against an authorized URL. nuclei hits become CVE-bearing findings,
+so they ride the same triage + report as the port scan. It never embeds tool code — it
+runs *your* installed tools (list-form argv) and parses their output.
+
 ## The sharpest result so far — a pilot, not a verdict
 
 The most interesting finding is about the AI, not the lab: **a small local model
