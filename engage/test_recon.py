@@ -30,6 +30,15 @@ def test_parse_skips_closed_ports_and_extracts_cpe():
     assert apache["cpe"] == "cpe:2.3:a:apache:http_server:2.4.49"
 
 
+def test_parses_nse_scripts_and_flags_quickwin():
+    f = recon.parse_nmap(FIX)
+    ftp = next(x for x in f if x["port"] == 21)
+    assert any(s["id"] == "ftp-anon" for s in ftp["scripts"])
+    assert "ftp-anon" in recon.script_flags(ftp)          # anon FTP = quick win
+    http = next(x for x in f if x["port"] == 80)
+    assert recon.script_flags(http) == []                 # http-title isn't a quick win
+
+
 def test_enrich_offline_from_cache():
     findings = recon.parse_nmap(FIX)
     cache = {"cpe:2.3:a:apache:http_server:2.4.49": {"cves": ["CVE-2021-41773"]}}

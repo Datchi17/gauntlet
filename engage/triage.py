@@ -28,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "ai"))
 sys.path.insert(0, str(HERE))
+import recon  # noqa: E402  (script_flags)
 
 PRIO_RANK = {"high": 0, "medium": 1, "low": 2, "info": 3}
 
@@ -37,15 +38,19 @@ def _exploit_backed(f: dict) -> bool:
 
 
 def deterministic_rank(findings: list[dict]) -> list[dict]:
-    """Offline priority: a matched exploit beats raw CVE count beats bare open port."""
+    """Offline priority: a quick-win script beats a matched exploit beats raw CVE
+    count beats a bare open port."""
     def key(f):
-        return (not _exploit_backed(f), -len(f.get("cves", [])), f.get("port", 0))
+        return (not recon.script_flags(f), not _exploit_backed(f),
+                -len(f.get("cves", [])), f.get("port", 0))
     ranked = sorted(findings, key=key)
     for i, f in enumerate(ranked):
+        qw = recon.script_flags(f)
         f["triage"] = {
             "rank": i + 1,
-            "priority": "high" if _exploit_backed(f) else "medium" if f.get("cves") else "info",
-            "reason": ("public exploit matches a detected CVE" if any(e.get("cve_match")
+            "priority": "high" if qw or _exploit_backed(f) else "medium" if f.get("cves") else "info",
+            "reason": (f"nmap flagged: {', '.join(qw)}" if qw
+                       else "public exploit matches a detected CVE" if any(e.get("cve_match")
                        for e in f.get("exploits", []))
                        else "exploit matches this service" if f.get("exploits")
                        else f"{len(f['cves'])} known CVEs for this version" if f.get("cves")

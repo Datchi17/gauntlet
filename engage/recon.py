@@ -63,6 +63,8 @@ def _parse_root(root) -> list[dict]:
             cpes = [c.text for c in svc.findall("cpe")] if svc is not None else []
             app_cpe = next((c for c in cpes if ":/a:" in c or c.startswith("cpe:2.3:a:")),
                            cpes[0] if cpes else None)
+            scripts = [{"id": sc.get("id", ""), "output": (sc.get("output") or "").strip()}
+                       for sc in port.findall("script")]
             findings.append({
                 "host": ip,
                 "port": int(port.get("portid")),
@@ -72,9 +74,24 @@ def _parse_root(root) -> list[dict]:
                 "version": s.get("version", ""),
                 "cpe": cpe22_to_23(app_cpe),
                 "cves": [],
+                "scripts": scripts,          # nmap -sC default-script output
                 "notes": [],
             })
     return findings
+
+
+# nmap scripts whose presence is usually a quick win worth flagging
+QUICKWIN = ("ftp-anon", "nfs-showmount", "nfs-ls", "smb-enum-shares", "rsync-list-modules")
+
+
+def script_flags(f: dict) -> list[str]:
+    """Notable -sC results: a vuln script, an anonymous/guest hit, or a known quick-win."""
+    out = []
+    for sc in f.get("scripts", []):
+        low = (sc["id"] + " " + sc["output"]).lower()
+        if sc["id"] in QUICKWIN or "vuln" in sc["id"] or "anonymous" in low or "VULNERABLE" in sc["output"]:
+            out.append(sc["id"])
+    return out
 
 
 def parse_nmap(xml_path: Path) -> list[dict]:
@@ -82,10 +99,13 @@ def parse_nmap(xml_path: Path) -> list[dict]:
     return _parse_root(ET.parse(xml_path).getroot())
 
 
-def run_nmap(target: str, extra: list[str] | None = None, timeout: int = 1800) -> list[dict]:
-    """Run `nmap -sV` against an AUTHORIZED target and parse the result. List-form
-    argv (no shell), so the target string can't inject a command."""
-    cmd = ["nmap", "-sV", "-oX", "-", *(extra or []), target]
+def run_nmap(target: str, extra: list[str] | None = None, *, full: bool = False,
+             scripts: bool = False, timeout: int = 1800) -> list[dict]:
+    """Run nmap against an AUTHORIZED target and parse the result. List-form argv
+    (no shell), so the target string can't inject a command. full=all 65535 ports
+    (-p-); scripts=nmap default scripts (-sC) for free service enumeration."""
+    cmd = ["nmap", "-sV"] + (["-sC"] if scripts else []) + (["-p-"] if full else []) \
+        + ["-oX", "-", *(extra or []), target]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     except FileNotFoundError:
@@ -149,6 +169,8 @@ def main() -> int:
     p.add_argument("nmap_xml", type=Path, nargs="?", help="nmap -oX file to ingest")
     p.add_argument("--run", metavar="TARGET",
                    help="run nmap -sV against an AUTHORIZED target instead of ingesting a file")
+    p.add_argument("--full", action="store_true", help="with --run: all 65535 ports (-p-)")
+    p.add_argument("--scripts", action="store_true", help="with --run: default scripts (-sC)")
     p.add_argument("-o", "--out", type=Path, default=ROOT / "engage" / "findings.json")
     p.add_argument("--offline", action="store_true", help="cache only, no NVD network")
     p.add_argument("--api-key", help="NVD API key (optional; raises the rate limit)")
@@ -157,7 +179,7 @@ def main() -> int:
     if args.run:
         print(f"[recon] running nmap against {args.run} — authorized targets only (docs/SCOPE.md)",
               file=sys.stderr)
-        findings = run_nmap(args.run)
+        findings = run_nmap(args.run, full=args.full, scripts=args.scripts)
     elif args.nmap_xml:
         if not args.nmap_xml.exists():
             sys.exit(f"no such scan file: {args.nmap_xml}  (run: nmap -sV -oX scan.xml <target>)")

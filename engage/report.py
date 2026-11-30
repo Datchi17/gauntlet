@@ -21,13 +21,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import exploits  # noqa: E402  (shared exploit_command helper)
+import recon  # noqa: E402  (script_flags)
 
 NVD = "https://nvd.nist.gov/vuln/detail/"
 EDB = "https://www.exploit-db.com/exploits/"
 
 
 def priority(f: dict) -> str:
-    """high = a matched exploit exists; medium = known CVEs; info = open, no CVE."""
+    """high = quick-win script / matched exploit; medium = known CVEs; info = open."""
+    if recon.script_flags(f):
+        return "high"
     if any(e.get("cve_match") for e in f.get("exploits", [])):
         return "high"
     if f.get("exploits"):
@@ -91,7 +94,12 @@ def render(findings: list[dict], target: str = "") -> str:
                 cmd = exploits.exploit_command(e)
                 if cmd:
                     out.append(f"  - run: `{cmd}`")
-            if not cves and not f.get("exploits"):
+            flagged = set(recon.script_flags(f))
+            for sc in f.get("scripts", [])[:6]:
+                if sc.get("output"):
+                    tag = "🎯 " if sc["id"] in flagged else ""
+                    out.append(f"- {tag}nmap `{sc['id']}`: {sc['output'].splitlines()[0][:140]}")
+            if not cves and not f.get("exploits") and not f.get("scripts"):
                 out.append("- _open; no known CVE matched this version._")
         out.append("")
     out += [

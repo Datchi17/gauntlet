@@ -22,8 +22,9 @@ down:  ## power off the lab
 revert:  ## reset all targets to their clean snapshot
 	bash lab/targets/revert.sh --all
 
-engage:  ## mission pipeline: SCAN=scan.xml or RUN=target [TARGET=name] [WEB=1] [PROVIDER=ollama]
+engage:  ## mission pipeline: SCAN=scan.xml or RUN=target [TARGET=n] [FULL=1] [SCRIPTS=1] [WEB=1] [PROVIDER=ollama]
 	$(PYTHON) engage/run.py $(if $(SCAN),$(SCAN),) $(if $(RUN),--run $(RUN),) \
+	  $(if $(FULL),--full,) $(if $(SCRIPTS),--scripts,) \
 	  $(if $(TARGET),--target "$(TARGET)",) $(if $(WEB),--web,) \
 	  $(if $(PROVIDER),--provider $(PROVIDER),)
 

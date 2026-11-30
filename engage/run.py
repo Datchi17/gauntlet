@@ -32,6 +32,8 @@ def main() -> int:
     p = argparse.ArgumentParser(description="Gauntlet mission pipeline (authorized use only)")
     p.add_argument("nmap_xml", type=Path, nargs="?", help="nmap -oX file to ingest")
     p.add_argument("--run", metavar="TARGET", help="run nmap -sV against an AUTHORIZED target")
+    p.add_argument("--full", action="store_true", help="with --run: all 65535 ports (-p-)")
+    p.add_argument("--scripts", action="store_true", help="with --run: default scripts (-sC)")
     p.add_argument("--target", default="", help="engagement name for the report title")
     p.add_argument("--offline", action="store_true", help="NVD cache only, no network")
     p.add_argument("--api-key", help="NVD API key (optional)")
@@ -47,7 +49,7 @@ def main() -> int:
     if args.run:
         print(f"[1/4] recon: nmap against {args.run} — authorized only (docs/SCOPE.md)...",
               file=sys.stderr)
-        findings = recon.run_nmap(args.run)
+        findings = recon.run_nmap(args.run, full=args.full, scripts=args.scripts)
         stem = re.sub(r"[^A-Za-z0-9._-]", "_", args.run)
     elif args.nmap_xml and args.nmap_xml.exists():
         print(f"[1/4] recon: ingesting {args.nmap_xml}...", file=sys.stderr)

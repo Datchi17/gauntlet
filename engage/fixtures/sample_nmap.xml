@@ -8,6 +8,7 @@
         <service name="ftp" product="vsftpd" version="2.3.4">
           <cpe>cpe:/a:vsftpd:vsftpd:2.3.4</cpe>
         </service>
+        <script id="ftp-anon" output="Anonymous FTP login allowed (FTP code 230)"/>
       </port>
       <port protocol="tcp" portid="22">
         <state state="open"/>
@@ -20,6 +21,7 @@
         <service name="http" product="Apache httpd" version="2.4.49">
           <cpe>cpe:/a:apache:http_server:2.4.49</cpe>
         </service>
+        <script id="http-title" output="Index of /"/>
       </port>
       <port protocol="tcp" portid="23">
         <state state="closed"/>

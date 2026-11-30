@@ -18,7 +18,8 @@ report in one command, so the recon/triage grind of a mission takes seconds.
 nmap -sV -oX scan.xml <authorized-target>
 make engage SCAN=scan.xml TARGET="ACME web box"
 make engage SCAN=scan.xml TARGET="ACME" WEB=1       # also nuclei on web services
-# or let it scan for you:  make engage RUN=<authorized-target> WEB=1
+# let it scan for you — all ports + default scripts + web:
+make engage RUN=10.10.x.x TARGET="ACME" FULL=1 SCRIPTS=1 WEB=1
 # -> engage/reports/<name>.findings.json  +  <name>.report.md
 ```
 
