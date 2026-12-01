@@ -95,6 +95,15 @@
         insertbefore: "</ossec_config>"
         block: "{{ lookup('file', siem_dir + '/config/zeek-localfile.conf') }}"
 
+    # Vulnerability detection downloads a ~12 GB CVE database into the manager's queue
+    # volume, which filled the host's system partition (2026-11-23). Gauntlet measures
+    # attack detection (rules, FIM, Zeek, logs), not CVE inventory, so it stays off.
+    - name: Turn off vulnerability detection (its CVE feed is ~12 GB)
+      ansible.builtin.replace:
+        path: "{{ single_node_dir }}/config/wazuh_cluster/wazuh_manager.conf"
+        regexp: '(<vulnerability-detection>\s*<enabled>)yes(</enabled>)'
+        replace: '\1no\2'
+
     # Zeek sniffs this interface; VirtualBox leaves it administratively down
     # until a VM uses it, which makes Zeek fatal-exit. Bring it up. Best-effort:
     # if the host-only interface doesn't exist yet, don't fail the play.
