@@ -76,6 +76,16 @@ def fetch(url: str, timeout: int = 15) -> tuple[dict, str]:
         sys.exit(f"fetch failed for {url}: {e}")
 
 
+def normalize_url(u: str) -> str:
+    """Tolerate common paste slips: a doubled scheme (http://http://host) or a
+    missing scheme (host:port) — so the tool gives a result, not a DNS error."""
+    u = u.strip()
+    u = re.sub(r"^(https?://)(?:https?://)+", r"\1", u)     # http://http://x -> http://x
+    if not re.match(r"^https?://", u):
+        u = "http://" + u
+    return u
+
+
 def fetch_text(url: str, timeout: int = 12) -> str:
     """Tolerant GET returning the body (or '') — for pulling referenced JS files."""
     try:
@@ -183,16 +193,18 @@ def main() -> int:
     g.add_argument("--fetch", metavar="URL", help="GET the url once to fingerprint, then checklist")
     args = p.parse_args()
     if args.fetch:
-        print(f"[webcheck] GET {args.fetch} (+ its JS) — authorized only (docs/SCOPE.md)",
-              file=sys.stderr)
-        headers, body = fetch(args.fetch)
-        scripts = same_origin_scripts(args.fetch, body)
+        url = normalize_url(args.fetch)
+        if url != args.fetch.strip():
+            print(f"[webcheck] fixed URL -> {url}", file=sys.stderr)
+        print(f"[webcheck] GET {url} (+ its JS) — authorized only (docs/SCOPE.md)", file=sys.stderr)
+        headers, body = fetch(url)
+        scripts = same_origin_scripts(url, body)
         blob = body + "".join(fetch_text(u) for u in scripts[:8])   # mine the client JS too
-        orientation = orient(args.fetch, body, scripts,
+        orientation = orient(url, body, scripts,
                              extract_endpoints(blob), extract_interesting(blob))
-        print(render(args.fetch, fingerprint(headers, body), orientation))
+        print(render(url, fingerprint(headers, body), orientation))
     else:
-        print(render(args.url))
+        print(render(normalize_url(args.url)))
     return 0
 
 
