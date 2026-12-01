@@ -17,7 +17,7 @@ import argparse
 import re
 import sys
 import urllib.request
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 # (tech name, predicate(headers, body), tailored hint)
 SIGNATURES = [
@@ -83,7 +83,8 @@ def normalize_url(u: str) -> str:
     u = re.sub(r"^(https?://)(?:https?://)+", r"\1", u)     # http://http://x -> http://x
     if not re.match(r"^https?://", u):
         u = "http://" + u
-    return u
+    p = urlsplit(u)
+    return urlunsplit(p._replace(path=p.path or "/"))       # host:port -> host:port/ ({url}robots.txt)
 
 
 def fetch_text(url: str, timeout: int = 12) -> str:

@@ -67,7 +67,7 @@ def test_orient_points_at_js_and_api_for_a_client_app():
 
 def test_normalize_url_fixes_double_and_missing_scheme():
     assert webcheck.normalize_url("http://http://1.2.3.4:8080/") == "http://1.2.3.4:8080/"
-    assert webcheck.normalize_url("1.2.3.4:8080") == "http://1.2.3.4:8080"
+    assert webcheck.normalize_url("1.2.3.4:8080") == "http://1.2.3.4:8080/"   # scheme + trailing /
     assert webcheck.normalize_url("https://x/") == "https://x/"      # left alone
 
 
