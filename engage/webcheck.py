@@ -14,8 +14,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import urllib.request
+from urllib.parse import urljoin, urlsplit
 
 # (tech name, predicate(headers, body), tailored hint)
 SIGNATURES = [
@@ -74,12 +76,86 @@ def fetch(url: str, timeout: int = 15) -> tuple[dict, str]:
         sys.exit(f"fetch failed for {url}: {e}")
 
 
+def fetch_text(url: str, timeout: int = 12) -> str:
+    """Tolerant GET returning the body (or '') — for pulling referenced JS files."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "gauntlet-bench/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read(300_000).decode("utf-8", "replace")
+    except Exception:                                        # noqa: BLE001
+        return ""
+
+
 def fingerprint(headers: dict, body: str) -> list[tuple[str, str]]:
     h = {k.lower(): v for k, v in headers.items()}
     return [(name, hint) for name, pred, hint in SIGNATURES if pred(h, body or "")]
 
 
-def render(url: str, tech: list[tuple[str, str]] | None = None) -> str:
+SCRIPT_RE = re.compile(r'<script[^>]+src=["\']([^"\']+)["\']', re.I)
+API_RE = re.compile(r'/(?:api|rest|graphql)[A-Za-z0-9_./-]*', re.I)
+FETCH_RE = re.compile(r'(?:fetch|axios|open)\(\s*["\'`]([^"\'`]+)', re.I)
+LIB_RE = re.compile(r'(jquery|bootstrap|angular|react|vue|popper|modernizr|moment)', re.I)
+INTERESTING = ("secret", "hidden", "admin", "flag", "debug", "token", "passw",
+               "api_key", "apikey", "backdoor", "/console", "is_admin", "role")
+
+
+def same_origin_scripts(base: str, body: str) -> list[str]:
+    """Same-origin <script src> URLs, skipping common libraries (jquery/bootstrap…)."""
+    host = urlsplit(base).netloc
+    out = []
+    for src in SCRIPT_RE.findall(body):
+        full = src if src.startswith("http") else urljoin(base, src)
+        if urlsplit(full).netloc == host and not LIB_RE.search(full):
+            out.append(full)
+    return list(dict.fromkeys(out))                       # de-dupe, keep order
+
+
+def extract_endpoints(text: str) -> list[str]:
+    eps = set(API_RE.findall(text))
+    eps |= {f.split("?")[0] for f in FETCH_RE.findall(text) if f.startswith("/")}
+    return sorted(eps)
+
+
+def extract_interesting(text: str) -> list[str]:
+    low = text.lower()
+    return sorted({k for k in INTERESTING if k in low})
+
+
+def orient(base: str, body: str, scripts: list[str], endpoints: list[str],
+           interesting: list[str]) -> str:
+    """The 'where to look first' section — reads the app's shape and points at the
+    right door (so you don't blindly run LFI/SQLi on params that don't exist)."""
+    low = body.lower()
+    has_forms = "<form" in low or "<textarea" in low or "<input" in low
+    js_app = bool(scripts)
+    out = ["## Where to look first", ""]
+    if endpoints or (js_app and not has_forms):
+        out.append("- **Shape:** JS-driven client app"
+                   + (" with a JSON API" if endpoints else "") +
+                   " — the logic lives in the browser. **Read the client JS and enumerate the "
+                   "API; look for hidden params/commands the UI never shows** (not param injection).")
+    elif has_forms:
+        out.append("- **Shape:** server-rendered app with input(s) — test them with the playbook "
+                   "below (injection / upload / logic / XXE if it takes XML).")
+    else:
+        out.append("- **Shape:** server-rendered, few obvious inputs — brute content "
+                   "(gobuster/ffuf) and re-read headers/source.")
+    if scripts:
+        out += ["- **Read the client JS (logic + endpoints live here):**"]
+        out += [f"    curl -s {u}" for u in scripts[:8]]
+    if endpoints:
+        out += ["- **Endpoints referenced in the client code — hit these directly (GET first), "
+                "and diff what the UI sends vs what the server accepts:**"]
+        out += [f"    curl -s {base.rstrip('/')}{e}" for e in endpoints[:12]]
+    if interesting:
+        out.append(f"- **Interesting strings spotted:** `{'`, `'.join(interesting)}` "
+                   "— grep the JS/responses around these (a hidden command/param is the usual win).")
+    out.append("")
+    return "\n".join(out)
+
+
+def render(url: str, tech: list[tuple[str, str]] | None = None,
+           orientation: str | None = None) -> str:
     out = [f"# Web checklist — {url}", "",
            "> Authorized target only; run these yourself. Roadmap Phase 2.2 + 4.1.", ""]
     if tech is not None:
@@ -90,6 +166,8 @@ def render(url: str, tech: list[tuple[str, str]] | None = None) -> str:
         else:
             out.append("- (nothing matched the signatures — check the raw headers/source)")
         out.append("")
+    if orientation:
+        out.append(orientation)
     out.append("## Test playbook")
     for title, items in CHECKLIST:
         out.append(f"### {title}")
@@ -105,9 +183,14 @@ def main() -> int:
     g.add_argument("--fetch", metavar="URL", help="GET the url once to fingerprint, then checklist")
     args = p.parse_args()
     if args.fetch:
-        print(f"[webcheck] GET {args.fetch} — authorized only (docs/SCOPE.md)", file=sys.stderr)
+        print(f"[webcheck] GET {args.fetch} (+ its JS) — authorized only (docs/SCOPE.md)",
+              file=sys.stderr)
         headers, body = fetch(args.fetch)
-        print(render(args.fetch, fingerprint(headers, body)))
+        scripts = same_origin_scripts(args.fetch, body)
+        blob = body + "".join(fetch_text(u) for u in scripts[:8])   # mine the client JS too
+        orientation = orient(args.fetch, body, scripts,
+                             extract_endpoints(blob), extract_interesting(blob))
+        print(render(args.fetch, fingerprint(headers, body), orientation))
     else:
         print(render(args.url))
     return 0

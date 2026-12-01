@@ -39,3 +39,32 @@ def test_render_checklist_substitutes_url():
 def test_render_includes_fingerprint_when_given():
     md = webcheck.render("http://t/", [("PHP", "do {url} stuff")])
     assert "## Fingerprint" in md and "**PHP**" in md and "http://t/ stuff" in md
+
+
+def test_same_origin_scripts_filters_libs_and_cross_origin():
+    body = ('<script src="/static/js/main.js"></script>'
+            '<script src="/static/js/jquery.min.js"></script>'
+            '<script src="https://cdn.other.com/x.js"></script>')
+    assert webcheck.same_origin_scripts("http://t:40157/", body) == \
+        ["http://t:40157/static/js/main.js"]
+
+
+def test_extract_endpoints_and_interesting_strings():
+    js = 'await fetch("/api/monitor",{method:"POST"}); // see /api/options ; the secret flag'
+    assert webcheck.extract_endpoints(js) == ["/api/monitor", "/api/options"]
+    found = webcheck.extract_interesting(js)
+    assert "secret" in found and "flag" in found
+
+
+def test_orient_points_at_js_and_api_for_a_client_app():
+    # mirrors the "Flag Command" shape: a JS terminal app + JSON API
+    body = '<div id="terminal"></div><script src="/static/js/main.js"></script>'
+    o = webcheck.orient("http://t/", body, ["http://t/static/js/main.js"],
+                        ["/api/options", "/api/monitor"], ["secret", "flag"])
+    assert "JS-driven" in o and "Read the client JS" in o
+    assert "/api/options" in o and "secret" in o
+
+
+def test_orient_distinguishes_form_app_from_bare():
+    assert "with input" in webcheck.orient("http://t/", "<form></form>", [], [], [])
+    assert "few obvious inputs" in webcheck.orient("http://t/", "<p>hi</p>", [], [], [])
