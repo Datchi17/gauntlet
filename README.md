@@ -44,6 +44,13 @@ SSTI / LFI / XXE / deserialize / SSRF) → `file:line` + vuln class + a local
 PayloadsAllTheThings link, and parses the Dockerfile for the flag's path. Static triage,
 not proof — the white-box counterpart to webcheck's black-box orientation.
 
+**Optional AI** (`--ai`): `webcheck` and `srcscan` accept `--ai [--provider ollama|api]` to
+add a **grounded** "likely path" suggestion — the model reasons *only* over the facts the
+tool already gathered (fingerprint/endpoints, or flagged sinks), output labelled as a
+suggestion to **verify**. Off by default; `ollama` keeps it on-box, `api` (Groq) sends the
+facts off-box. Grounding keeps it honest, but it can still hallucinate specifics not in the
+facts — trust the deterministic findings first.
+
 **Foothold → flag** (`postex.py`): the triage and report emit copy-paste **exploit
 commands** for each matched Exploit-DB entry. Once you have a shell,
 `python3 engage/postex.py` prints the enum + privesc **checklist** (roadmap Phase 5–6),

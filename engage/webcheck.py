@@ -21,6 +21,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import aihelp  # noqa: E402  (opt-in grounded reasoning)
 import resources  # noqa: E402  (local wordlists + PayloadsAllTheThings refs)
 
 # (tech name, predicate(headers, body), tailored hint)
@@ -169,6 +170,21 @@ def orient(base: str, body: str, scripts: list[str], endpoints: list[str],
     return "\n".join(out)
 
 
+def ai_facts(url: str, headers: dict, body: str, tech, scripts, endpoints, interesting) -> str:
+    h = {k.lower(): v for k, v in headers.items()}
+    title = re.search(r"<title[^>]*>([^<]{0,80})", body, re.I)
+    return "\n".join([
+        f"Target: {url}",
+        f"Server: {h.get('server', '?')}   X-Powered-By: {h.get('x-powered-by', '-')}",
+        f"Fingerprint: {', '.join(n for n, _ in tech) or 'none matched'}",
+        f"Page title: {title.group(1).strip() if title else '-'}",
+        f"Same-origin JS: {', '.join(scripts[:8]) or 'none'}",
+        f"Endpoints found in client code: {', '.join(endpoints) or 'none'}",
+        f"Interesting strings: {', '.join(interesting) or 'none'}",
+        "Has HTML form/input: " + ("yes" if re.search(r"<(form|input|textarea)", body, re.I) else "no"),
+    ])
+
+
 def render(url: str, tech: list[tuple[str, str]] | None = None,
            orientation: str | None = None) -> str:
     out = [f"# Web checklist — {url}", "",
@@ -200,6 +216,9 @@ def main() -> int:
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--url", help="print the checklist for this url (no requests)")
     g.add_argument("--fetch", metavar="URL", help="GET the url once to fingerprint, then checklist")
+    p.add_argument("--ai", action="store_true", help="add a grounded AI 'likely path' suggestion (with --fetch)")
+    p.add_argument("--provider", choices=["ollama", "api", "dry-run", "replay"], default="ollama",
+                   help="LLM for --ai (default ollama = on-box; api = Groq, off-box)")
     args = p.parse_args()
     if args.fetch:
         url = normalize_url(args.fetch)
@@ -209,9 +228,15 @@ def main() -> int:
         headers, body = fetch(url)
         scripts = same_origin_scripts(url, body)
         blob = body + "".join(fetch_text(u) for u in scripts[:8])   # mine the client JS too
-        orientation = orient(url, body, scripts,
-                             extract_endpoints(blob), extract_interesting(blob))
-        print(render(url, fingerprint(headers, body), orientation))
+        endpoints, interesting = extract_endpoints(blob), extract_interesting(blob)
+        tech = fingerprint(headers, body)
+        print(render(url, tech, orient(url, body, scripts, endpoints, interesting)))
+        if args.ai:
+            if args.provider == "api":
+                print("[webcheck] opsec: --ai --provider api sends these facts off-box (Groq).",
+                      file=sys.stderr)
+            facts = ai_facts(url, headers, body, tech, scripts, endpoints, interesting)
+            print(aihelp.section(facts, aihelp.get_provider(args.provider)))
     else:
         print(render(normalize_url(args.url)))
     return 0

@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import aihelp  # noqa: E402  (opt-in grounded reasoning)
 import resources  # noqa: E402  (PayloadsAllTheThings refs)
 
 # (vuln class, pattern, short note) — matched per line
@@ -122,9 +123,23 @@ def render(root: Path, results: list[tuple[str, bool, list[dict]]],
     return "\n".join(out) + "\n"
 
 
+def ai_facts(results: list, flags: list) -> str:
+    lines = ["Static scan of the challenge source. Flagged sinks (file:line | class | code):"]
+    for rel, _hi, fs in results:
+        for f in fs:
+            lines.append(f"  {rel}:{f['line']} | {f['vuln']} | {f['code']}")
+    if flags:
+        lines.append("Flag-location hints: " + "; ".join(f"{n}:{i} {c}" for n, i, c in flags[:5]))
+    lines.append("Pick the real bug, give the exact request/payload to exploit it and read the flag.")
+    return "\n".join(lines)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description="Gauntlet source triage (authorized/CTF review)")
     p.add_argument("path", type=Path, help="extracted scenario-files / source directory")
+    p.add_argument("--ai", action="store_true", help="add a grounded AI 'which bug + exploit' suggestion")
+    p.add_argument("--provider", choices=["ollama", "api", "dry-run", "replay"], default="ollama",
+                   help="LLM for --ai (default ollama = on-box; api = Groq, off-box)")
     args = p.parse_args()
     if not args.path.exists():
         sys.exit(f"no such path: {args.path}")
@@ -134,7 +149,13 @@ def main() -> int:
         fs, has_input = scan_file(f)
         if fs:
             results.append((str(f.relative_to(root)), has_input, fs))
-    print(render(root, results, flag_locations(root)))
+    flags = flag_locations(root)
+    print(render(root, results, flags))
+    if args.ai:
+        if args.provider == "api":
+            print("[srcscan] opsec: --ai --provider api sends the flagged code off-box (Groq).",
+                  file=sys.stderr)
+        print(aihelp.section(ai_facts(results, flags), aihelp.get_provider(args.provider)))
     return 0
 
 
