@@ -38,6 +38,12 @@ same findings. In the pipeline, **`WEB=1`** runs nuclei on each discovered web s
 report as the port scan. It never embeds tool code — it runs *your* installed tools
 (list-form argv) and parses their output, and only against an authorized live target.
 
+**White-box** (`srcscan.py`): when a challenge ships its *scenario files* (source),
+`make srcscan DIR=~/ctf/box` greps the code for dangerous sinks (exec / eval / raw SQL /
+SSTI / LFI / XXE / deserialize / SSRF) → `file:line` + vuln class + a local
+PayloadsAllTheThings link, and parses the Dockerfile for the flag's path. Static triage,
+not proof — the white-box counterpart to webcheck's black-box orientation.
+
 **Foothold → flag** (`postex.py`): the triage and report emit copy-paste **exploit
 commands** for each matched Exploit-DB entry. Once you have a shell,
 `python3 engage/postex.py` prints the enum + privesc **checklist** (roadmap Phase 5–6),
