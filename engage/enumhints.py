@@ -17,6 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import resources  # noqa: E402  (SecLists wordlist)
 import webenum  # noqa: E402  (is_web / web_url)
 
 # canonical service key -> ordered next-step commands (roadmap Phase 2.2)
@@ -31,7 +32,7 @@ HINTS: dict[str, list[str]] = {
             "gobuster dns -d <domain> -w /usr/share/seclists/Discovery/DNS/subdomains-top1million-5000.txt"],
     "http": ["curl -si {url}             # headers + source: note CMS / X-Powered-By / comments",
              "curl -s {url}robots.txt",
-             "gobuster dir -u {url} -w /usr/share/wordlists/dirb/common.txt -x php,txt,html,bak",
+             "gobuster dir -u {url} -w {wl} -x php,txt,html,bak",
              "whatweb {url} ; nikto -h {url}      # (nikto is noisy)"],
     "smb": ["smbclient -L //{host} -N            # list shares anonymously",
             "enum4linux -a {host}                # users, shares, policy via null session",
@@ -67,7 +68,8 @@ def hints_for(f: dict) -> list[str]:
     key = _key(f)
     if not key:
         return []
-    ctx = {"host": f.get("host", ""), "port": f.get("port", ""), "url": webenum.web_url(f)}
+    ctx = {"host": f.get("host", ""), "port": f.get("port", ""),
+           "url": webenum.web_url(f), "wl": resources.wordlist()}
     return [c.format(**ctx) for c in HINTS[key]]
 
 

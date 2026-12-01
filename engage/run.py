@@ -25,6 +25,7 @@ sys.path.insert(0, str(HERE))
 import exploits  # noqa: E402
 import recon  # noqa: E402
 import report  # noqa: E402
+import resources  # noqa: E402
 import triage  # noqa: E402
 
 
@@ -42,7 +43,7 @@ def main() -> int:
     p.add_argument("--web", action="store_true",
                    help="run nuclei on each discovered web service (live, authorized target)")
     p.add_argument("--web-dirs", action="store_true", help="with --web, also ffuf for endpoints")
-    p.add_argument("-w", "--wordlist", default="/usr/share/wordlists/dirb/common.txt")
+    p.add_argument("-w", "--wordlist", default=resources.wordlist())
     p.add_argument("--outdir", type=Path, default=HERE / "reports")
     args = p.parse_args()
 

@@ -29,6 +29,9 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import resources  # noqa: E402  (SecLists wordlist default)
+
 WEB_SERVICES = {"http", "https", "http-proxy", "http-alt", "https-alt"}
 WEB_PORTS = {80, 443, 8080, 8443, 8000, 8888, 8081}
 GOBUSTER_RE = re.compile(r"^(\S+)\s+\(Status:\s*(\d+)\)(?:\s*\[Size:\s*(\d+)\])?")
@@ -171,7 +174,7 @@ def main() -> int:
     p.add_argument("--url", help="base url for --gobuster relative paths")
     p.add_argument("--run-ffuf", metavar="URL", help="run ffuf against an AUTHORIZED url")
     p.add_argument("--run-nuclei", metavar="URL", help="run nuclei against an AUTHORIZED url")
-    p.add_argument("-w", "--wordlist", default="/usr/share/wordlists/dirb/common.txt")
+    p.add_argument("-w", "--wordlist", default=resources.wordlist())
     args = p.parse_args()
     if not args.findings.exists():
         sys.exit(f"no findings file: {args.findings}  (run engage/recon.py first)")

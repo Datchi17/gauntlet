@@ -6,7 +6,7 @@ PYTHON ?= python3
 
 .DEFAULT_GOAL := help
 
-.PHONY: help up down revert status vms engage run score test clean
+.PHONY: help up down revert status vms arsenal engage run score test clean
 
 help:  ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -21,6 +21,9 @@ down:  ## power off the lab
 
 revert:  ## reset all targets to their clean snapshot
 	bash lab/targets/revert.sh --all
+
+arsenal:  ## show local resources Gauntlet uses (SecLists, PayloadsAllTheThings, webshells)
+	$(PYTHON) engage/resources.py
 
 engage:  ## mission pipeline: SCAN=scan.xml or RUN=target [TARGET=n] [FULL=1] [SCRIPTS=1] [WEB=1] [PROVIDER=ollama]
 	$(PYTHON) engage/run.py $(if $(SCAN),$(SCAN),) $(if $(RUN),--run $(RUN),) \

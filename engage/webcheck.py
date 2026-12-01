@@ -17,7 +17,11 @@ import argparse
 import re
 import sys
 import urllib.request
+from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import resources  # noqa: E402  (local wordlists + PayloadsAllTheThings refs)
 
 # (tech name, predicate(headers, body), tailored hint)
 SIGNATURES = [
@@ -46,8 +50,8 @@ SIGNATURES = [
 CHECKLIST = [
     ("Map it", ["curl -si {url} ; curl -s {url}robots.txt {url}sitemap.xml",
                 "view source: comments, JS files, hidden paths, API routes"]),
-    ("Content discovery", ["gobuster dir -u {url} -w /usr/share/wordlists/dirb/common.txt -x php,txt,html,bak",
-                           "ffuf -u {url}FUZZ -w raft-medium-directories.txt -fc 404"]),
+    ("Content discovery", ["gobuster dir -u {url} -w {wl} -x php,txt,html,bak",
+                           "ffuf -u {url}FUZZ -w {wl} -fc 404"]),
     ("LFI / path traversal", ["curl \"{url}?page=/etc/passwd\"",
                               "{url}?page=php://filter/convert.base64-encode/resource=config.php"]),
     ("SQL injection", ["add ' to a param; watch for SQL errors / changed responses",
@@ -179,10 +183,14 @@ def render(url: str, tech: list[tuple[str, str]] | None = None,
         out.append("")
     if orientation:
         out.append(orientation)
+    wl = resources.wordlist()
     out.append("## Test playbook")
     for title, items in CHECKLIST:
         out.append(f"### {title}")
-        out += [f"    {it.replace('{url}', url)}" for it in items]
+        out += [f"    {it.replace('{url}', url).replace('{wl}', wl)}" for it in items]
+        ref = resources.patt_ref(title)
+        if ref:
+            out.append(f"    payloads: {ref}/")        # local PayloadsAllTheThings
         out.append("")
     return "\n".join(out) + "\n"
 
