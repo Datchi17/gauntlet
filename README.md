@@ -129,12 +129,13 @@ python3 ai/bench.py --provider api --nvd   # the AI benchmark (bring a free Groq
 ## Layout
 
 ```
+engage/       mission toolkit: recon -> CVE -> exploit -> triage -> report (+ webenum, srcscan, postex, webcheck)
 lab/          the range: VulnHub VMs + one built target + Wazuh/Zeek (M0)
 detections/   tested Wazuh/Zeek rules + fixtures + attack-map.yaml (M1)
 attack/       scenarios + emitter that writes the ground-truth action log (M2)
 score/        joins actions x alerts -> coverage, MTTD, false positives (M3)
 ai/           LLM-recon benchmark + NVD CVE grounding (M4)
-docs/         SCOPE, threat model, BLUEPRINT, BENCHMARK
+docs/         SCOPE, threat model, roadmaps, BENCHMARK (BLUEPRINT.md is at the repo root)
 ```
 
 ## Data contract
